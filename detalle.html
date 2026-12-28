@@ -38,6 +38,9 @@ body{font-family:'Lab Grotesque','Poppins','Segoe UI',-apple-system,sans-serif;b
 .datos-table th,.datos-table td{padding:8px 10px;font-size:13px;text-align:left;border-bottom:1px solid var(--border)}
 .datos-table th{color:var(--text-sub);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
 .totales-row{background:var(--kpibg);font-weight:600}
+.sin-dato{color:var(--text-mut)}
+.aviso-lotes{margin-top:10px;padding:8px 12px;border-left:3px solid #991b1b;background:rgba(153,27,27,.07);
+  font-size:12px;color:var(--text-sub);border-radius:0 6px 6px 0}
 .not-found{text-align:center;padding:60px 20px;color:var(--text-sub)}
 .status-badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:600}
 .status-Detenido{background:#fef3c7;color:#92400e}
@@ -121,9 +124,10 @@ body.exportando .field-grid { gap:10px; }
     <h4>Detalle de piezas / lotes</h4>
     <ul>
       <li>Una fila por cada lote o caja involucrada en el folio.</li>
-      <li>Las <b>piezas y kilos detenidos</b> son lo que se retuvo originalmente.</li>
-      <li>Las columnas de <b>aceptados</b> y <b>rechazados</b> se llenan al dictaminar; mientras el folio siga detenido aparecen en cero.</li>
-      <li>La fila de TOTAL suma toda la columna.</li>
+      <li>Todos los valores se muestran <b>tal como fueron capturados</b>; esta tabla no calcula ni deduce ninguna cifra.</li>
+      <li>Las <b>piezas y kilos detenidos</b> son lo que se retuvo originalmente, y los <b>aceptados</b> lo que se liberó al dictaminar.</li>
+      <li>Las columnas de <b>rechazados</b> aparecen con un guion por renglón porque el rechazo no se captura lote por lote: se registra por folio y se muestra en la fila de TOTAL.</li>
+      <li>Si los lotes no suman lo mismo que el folio, aparece un aviso bajo la tabla. Señala una captura incompleta, no un error de cálculo.</li>
     </ul>
     <h4>Estatus y cierre</h4>
     <ul>
@@ -216,27 +220,40 @@ function render(){
   if(datosFolio.length>0){
     html+='<table class="datos-table"><thead><tr><th>Cajas</th><th>IDs</th><th>Lote</th><th>Coordinador</th><th>Operador</th><th>Piezas detenidas</th><th>Piezas aceptadas</th><th>Piezas rechazadas</th><th>Kilos detenidos</th><th>Kilos aceptados</th><th>Kilos rechazados</th>';
     html+='</tr></thead><tbody>';
-    let totP=0,totK=0,totPF=0,totKF=0,totPR=0,totKR=0;
+    // Cada celda se muestra tal como viene capturada, sin calcular nada.
+    // DATOS no guarda el rechazo por lote (solo Piezas, Kilos, PiezasFinales y
+    // KgFinales), asi que esas dos columnas van vacias a nivel renglon. El
+    // rechazo capturado del folio esta en RESPUESTAS y se muestra en el TOTAL.
+    let totP=0,totK=0,totPF=0,totKF=0;
     datosFolio.forEach(d=>{
       const pDet=parseFloat(d.Piezas)||0;
       const kDet=parseFloat(d.Kilos)||0;
       const pAce=parseFloat(d.PiezasFinales)||0;
       const kAce=parseFloat((d.KgFinales||"").toString().replace(",",""))||0;
-      // Rechazados = detenido - aceptado. Solo tiene sentido si ya hay dictamen;
-      // mientras el folio sigue Detenido aun no se ha aceptado ni rechazado nada.
-      const dictaminado = status!=="Detenido";
-      const pRec = dictaminado ? Math.max(pDet-pAce,0) : 0;
-      const kRec = dictaminado ? Math.max(kDet-kAce,0) : 0;
-      totP+=pDet; totK+=kDet; totPF+=pAce; totKF+=kAce; totPR+=pRec; totKR+=kRec;
+      totP+=pDet; totK+=kDet; totPF+=pAce; totKF+=kAce;
       html+='<tr><td>'+(d.Cajas||"—")+'</td><td>'+(d.IDs||"—")+'</td><td>'+(d.Lote||"—")+'</td><td>'+(d.Coordinador||"—")+'</td><td>'+(d.Operador||"—")+'</td>';
-      html+='<td>'+fmtNum(pDet)+'</td><td>'+fmtNum(pAce)+'</td><td>'+fmtNum(pRec)+'</td>';
-      html+='<td>'+fmtNum(kDet)+'</td><td>'+fmtNum(kAce)+'</td><td>'+fmtNum(kRec)+'</td>';
+      html+='<td>'+fmtNum(pDet)+'</td><td>'+fmtNum(pAce)+'</td><td class="sin-dato">—</td>';
+      html+='<td>'+fmtNum(kDet)+'</td><td>'+fmtNum(kAce)+'</td><td class="sin-dato">—</td>';
       html+='</tr>';
     });
+    // Rechazo del folio: tal cual de RESPUESTAS, sin restas
+    const pRecFolio=parseFloat(resp.PzScrap)||0;
+    const kRecFolio=parseFloat(resp.Scrap)||0;
     html+='<tr class="totales-row"><td colspan="5">TOTAL</td>';
-    html+='<td>'+fmtNum(totP)+'</td><td>'+fmtNum(totPF)+'</td><td>'+fmtNum(totPR)+'</td>';
-    html+='<td>'+fmtNum(totK)+'</td><td>'+fmtNum(totKF)+'</td><td>'+fmtNum(totKR)+'</td>';
+    html+='<td>'+fmtNum(totP)+'</td><td>'+fmtNum(totPF)+'</td><td>'+fmtNum(pRecFolio)+'</td>';
+    html+='<td>'+fmtNum(totK)+'</td><td>'+fmtNum(totKF)+'</td><td>'+fmtNum(kRecFolio)+'</td>';
     html+='</tr></tbody></table>';
+    // Aviso cuando los lotes no cuadran con lo capturado en el folio. No corrige
+    // nada: solo lo hace visible para que se revise la captura.
+    const kDetFolio=parseFloat(resp.CantDetenido)||0;
+    const kAceFolio=parseFloat(resp.Aceptado)||0;
+    const difs=[];
+    if(Math.abs(totK-kDetFolio)>0.01)
+      difs.push('detenidos: lotes '+fmtNum(totK)+' vs folio '+fmtNum(kDetFolio));
+    if(status!=="Detenido"&&Math.abs(totKF-kAceFolio)>0.01)
+      difs.push('aceptados: lotes '+fmtNum(totKF)+' vs folio '+fmtNum(kAceFolio));
+    if(difs.length)
+      html+='<p class="aviso-lotes">El detalle por lote no coincide con lo capturado en el folio — '+difs.join(' · ')+' kg. Revisar la captura en DATOS.</p>';
   } else html+='<div class="not-found">Sin registros de detalle para este folio.</div>';
   html+='</div>';
 
